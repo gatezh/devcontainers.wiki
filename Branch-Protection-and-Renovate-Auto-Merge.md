@@ -1,8 +1,8 @@
 # Branch Protection and Renovate Auto-Merge
 
-Runbook for making `master` require the `CI complete` check so Renovate's grouped agent-tool PRs merge themselves on green.
+How `master` requires the `CI complete` check so Renovate's grouped agent-tool PRs merge themselves on green.
 
-Do the steps in order. Step 3 is the one that can deadlock open PRs if you skip step 2.
+> **Status: live.** Ruleset [`22666492`](https://github.com/gatezh/devcontainers/rules/22666492) is `active` as of 2026-09-09. The steps below are kept so it can be rebuilt, audited, or rolled back — you do not need to run them again.
 
 ---
 
@@ -13,7 +13,7 @@ Do the steps in order. Step 3 is the one that can deadlock open PRs if you skip 
 | `CI complete` aggregate job | `.github/workflows/ci.yml` | on `master` (added in #126) |
 | `automerge: true` on the agent-tools group | `.github/renovate.json5` | on `master` |
 | `Allow auto-merge` repo setting | Settings → General | enabled |
-| Ruleset requiring `CI complete` | Settings → Rules → Rulesets | **created manually — steps below** |
+| Ruleset requiring `CI complete` | ruleset [`22666492`](https://github.com/gatezh/devcontainers/rules/22666492) | **active** |
 
 Renovate relies on its default `platformAutomerge: true`, which uses GitHub's *native* auto-merge. Native auto-merge is only offered on a PR that is **blocked by something**. With no ruleset, every PR is `CLEAN` the moment it opens, GitHub never offers auto-merge, and Renovate silently falls back to merging from its own run — which is the race that left #121 open and green for 3.5 weeks. The ruleset is what makes the whole mechanism work.
 
@@ -118,23 +118,24 @@ gh api repos/gatezh/devcontainers/rulesets/<ID> \
 Only after step 2 reports no open PR missing `CI complete`.
 
 ```bash
-gh api --method PUT repos/gatezh/devcontainers/rulesets/<ID> \
-  -f enforcement=active
+gh api --method PUT repos/gatezh/devcontainers/rulesets/<ID> -f enforcement=active
 ```
 
-To roll back at any point, set `enforcement=disabled` again — the ruleset stays configured but stops gating.
+Rollback is the same call with `enforcement=disabled` — the ruleset stays configured but stops gating.
 
-### 3.4 — In the UI
+A partial `PUT` that sends only `enforcement` is **safe**: verified on a throwaway ruleset that the rules, bypass actors, and target conditions all survive untouched.
 
-The same ruleset is at **Settings → Rules → Rulesets** (left sidebar, under *Code, planning, and automation*), or directly:
+### 3.4 — Seeing it in the UI
 
-```
-https://github.com/gatezh/devcontainers/rules/<ID>
-```
+The live ruleset: **<https://github.com/gatezh/devcontainers/rules/22666492>**
+
+Or navigate: **Settings** → sidebar under *Code, planning, and automation* → **Rules** → **Rulesets**.
+
+Its **Rule Insights** tab lists every push and merge the ruleset evaluated, and whether it passed, failed, or was bypassed. That is the fastest way to see the ruleset actually doing something.
 
 ---
 
-## Resolved: the ralphex-fe bump workflow
+## Workflows cannot push to master
 
 `update-and-build-ralphex-fe.yml` used to push a version bump straight to `master` as `github-actions[bot]` — the repo's only direct-push path, and unfixable by bypass because **GitHub Actions cannot be a bypass actor**. The picker offers repository roles and *installed* GitHub Apps; Actions is built into GitHub, so it never appears.
 
@@ -147,18 +148,27 @@ Deleted in [#134](https://github.com/gatezh/devcontainers/pull/134). `ARG BUN_VE
 ## Step 4 — Verify
 
 ```bash
-# 1. The ruleset exists and is active
-gh api repos/gatezh/devcontainers/rulesets --jq '.[] | {id, name, enforcement}'
-
-# 2. It requires exactly "CI complete", non-strict, and lists the admin bypass
-gh api repos/gatezh/devcontainers/rulesets/<ID> --jq \
-  '{bypass: [.bypass_actors[] | {actor_type, actor_id, bypass_mode}],
-    rules: [.rules[] | select(.type=="required_status_checks") | .parameters]}'
-
-# 3. An open PR now reports as blocked rather than CLEAN
-gh pr view <PR> --json mergeStateStatus --jq .mergeStateStatus
-# expect: BLOCKED (while CI runs) -> then auto-merge becomes available
+gh api repos/gatezh/devcontainers/rulesets/22666492 --jq \
+  '{enforcement, can_bypass: .current_user_can_bypass,
+    target: .conditions.ref_name.include,
+    bypass: [.bypass_actors[] | "\(.actor_type)/\(.actor_id) \(.bypass_mode)"],
+    checks: [.rules[] | select(.type=="required_status_checks")
+             | .parameters.required_status_checks[].context]}'
 ```
+
+Current expected output:
+
+```json
+{
+  "enforcement": "active",
+  "can_bypass": "always",
+  "target": ["~DEFAULT_BRANCH"],
+  "bypass": ["RepositoryRole/5 always"],
+  "checks": ["CI complete"]
+}
+```
+
+A PR reports `BLOCKED` while CI is running and `CLEAN` once `CI complete` passes.
 
 The real end-to-end test is the next Renovate bump: it should open, go green, and merge with no Renovate run in between and no manual click.
 
@@ -169,8 +179,8 @@ The real end-to-end test is the next Renovate bump: it should open, go green, an
 **A PR sits at `BLOCKED` forever and shows no `CI complete` check.**
 Its head commit predates the `ci-complete` job. Rebase it onto current `master`. This is what step 2 prevents.
 
-**`update-and-build-ralphex-fe.yml` fails at `git push` with a protected-branch rejection.**
-Expected if the ruleset gates pushes — `github-actions[bot]` cannot be added to the bypass list. See [Known gap: the ralphex-fe bump workflow](#known-gap-the-ralphex-fe-bump-workflow) for the three fixes, best first.
+**A workflow fails at `git push` to `master` with a protected-branch rejection.**
+There is no bypass for `github-actions[bot]` — see [Workflows cannot push to master](#workflows-cannot-push-to-master). Change the workflow to open a PR.
 
 **Your own `git push` to `master` is rejected.**
 The **Repository admin** bypass is missing. Rulesets do not exempt admins by default.
