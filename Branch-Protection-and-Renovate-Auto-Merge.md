@@ -203,3 +203,14 @@ Working as intended. Someone added a job to `ci.yml` without adding it to `ci-co
 - [Managing auto-merge for pull requests](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-auto-merge-for-pull-requests-in-your-repository)
 - [Renovate `platformAutomerge`](https://docs.renovatebot.com/configuration-options/#platformautomerge) — carries the warning that `automerge` + `platformAutomerge` with *no* required status check selected can auto-merge PRs with failing tests
 - [REST API: create a repository ruleset](https://docs.github.com/en/rest/repos/rules)
+
+---
+
+## Sources
+
+- [#116](https://github.com/gatezh/devcontainers/pull/116) — introduced `automerge: true` for the agent-tools group
+- [#121](https://github.com/gatezh/devcontainers/pull/121) — the bump PR that sat open and green for 3.5 weeks, exposing the race
+- [#123](https://github.com/gatezh/devcontainers/pull/123) — the docs-only PR that would have deadlocked under a path-filtered CI
+- [#126](https://github.com/gatezh/devcontainers/pull/126) — origin of this page: the `CI complete` aggregate check, dropped path filters, and the auto-merge fix
+
+*Last verified: 2026-09-09*
