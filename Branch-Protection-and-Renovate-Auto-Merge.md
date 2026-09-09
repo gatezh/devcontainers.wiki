@@ -59,58 +59,39 @@ This applies every time the check is renamed, too — changing the job's `name:`
 
 ## Step 3 — Create the ruleset
 
-Use a **ruleset**, not a classic branch protection rule:
+Use a **ruleset**, not a classic branch protection rule. Rulesets are GitHub's current mechanism and are free on public repos.
 
-- Rulesets are GitHub's current mechanism; classic branch protection is legacy.
-- They are free on public repositories, and `gatezh/devcontainers` is public.
-- Bypass is per-actor and explicit, including GitHub Apps installed on the repo — classic protection only has the blunt `enforce_admins` toggle.
+### 3.1 — Open the editor
 
-### 3.1 — Open the ruleset editor
-
-1. Repository → **Settings** tab.
-2. Left sidebar, under **Code, planning, and automation**, click **Rules**, then **Rulesets**.
-3. Click **New ruleset** → **New branch ruleset**.
+1. Repository → **Settings**.
+2. Left sidebar, under **Code, planning, and automation** → **Rules** → **Rulesets**.
+3. **New ruleset** → **New branch ruleset**.
 
 ### 3.2 — Name and enforcement
 
-4. Under **Ruleset Name**, enter: `master`
-5. Set the enforcement dropdown (defaults to **Disabled**) to **Active**.
-
-> Leaving it **Disabled** creates the ruleset without enforcing anything, and the Rule Insights tab will still show what *would* have been blocked. A safe way to look before committing.
+4. **Ruleset Name**: `master`
+5. Enforcement dropdown: **Active**.
 
 ### 3.3 — Bypass list
 
-6. In the **Bypass list** section, click **Add bypass**.
-7. Select **Repository admin**, then **Add Selected**.
+6. In **Bypass list**, click **Add bypass**.
+7. Tick **Repository admin**. Click **Add Selected**.
 8. Leave the mode as **Always allow**.
 
-**Repository admin is required.** Rulesets do *not* exempt admins automatically — unlike classic branch protection's `enforce_admins=false`. Without it your own direct pushes to `master` are blocked.
-
-**GitHub Actions is not offered here, and that is expected.** The bypass picker lists repository roles (Deploy keys, Repository admin, Maintain, Write) and *GitHub Apps installed on the repo* — for this repo: Claude, Copilot, Copilot code review, Claude agent, Renovate, Travis CI. GitHub Actions is built into GitHub rather than an installed app, so it does not appear.
-
-Do **not** add **Renovate** to the bypass list. Renovate is supposed to be *subject* to the rule — waiting for `CI complete` is the entire mechanism. Bypassing it would merge bumps with no CI at all.
-
-See [Known gap: the ralphex-fe bump workflow](#known-gap-the-ralphex-fe-bump-workflow) below before you finish.
+Add nothing else. Not **Renovate** — it must stay subject to the check. **GitHub Actions** is not in this list; see [Known gap](#known-gap-the-ralphex-fe-bump-workflow).
 
 ### 3.4 — Target branches
 
-9. In the **Target branches** section, click **Add a target**.
+9. In **Target branches**, click **Add a target**.
 10. Choose **Include default branch**.
-
-`master` is the default branch, so this targets exactly it and keeps working if the default is ever renamed.
 
 ### 3.5 — The rule
 
 11. Under **Branch protections**, tick **Require status checks to pass**.
-12. In the settings that appear, add the check by name: type `CI complete` and click the **+** icon.
+12. Type `CI complete` and click the **+** icon.
 13. Leave **Require branches to be up to date before merging** **unticked**.
-
-> Ticking it makes checks "strict": every PR must be rebased onto the newest `master` before merging, which re-runs CI on each rebase and reintroduces a variant of the race this whole setup exists to avoid.
-
-14. Do **not** tick **Require a pull request before merging**, and do **not** add required reviews. Renovate cannot approve its own PR, so a review requirement would block every bump permanently.
-
-15. Optionally tick **Restrict deletions** and **Block force pushes** — both are on by default for new rulesets and neither interferes with anything here.
-
+14. Do **not** tick **Require a pull request before merging**.
+15. Do **not** add required reviews.
 16. Click **Create**.
 
 ### 3.6 — CLI alternative
@@ -143,25 +124,21 @@ JSON
 
 ## Known gap: the ralphex-fe bump workflow
 
-`.github/workflows/update-and-build-ralphex-fe.yml` pushes a version-bump commit **directly to `master`** as `github-actions[bot]`. `ci.yml` only triggers on `pull_request`, so a pushed commit never carries a `CI complete` status.
+`update-and-build-ralphex-fe.yml` pushes to `master` as `github-actions[bot]`, which cannot be given a bypass. Whether the ruleset blocks that push is unverified.
 
-**Whether the ruleset blocks that push is unverified.** GitHub's documentation says required status checks apply "before collaborators can make changes to a branch", which reads as covering pushes, but it never states it plainly, and `github-actions[bot]` cannot be added to the bypass list (see 3.3). Do not assume either way.
+Safe to leave open — the workflow is `workflow_dispatch` only, so it cannot fail silently.
 
-**This is safe to leave unresolved while you set the ruleset up**, because that workflow is `workflow_dispatch` only — it never fires on its own. Nothing breaks silently.
-
-**To find out, test it deliberately:**
+**Test it:**
 
 ```bash
-# Dispatch it as a no-op version bump (same versions already in the Dockerfile)
 gh workflow run update-and-build-ralphex-fe.yml
 gh run watch
 ```
 
-If the `Commit and push changes` step fails with a protected-branch rejection, the ruleset does block pushes. The fixes, best first:
+**If `Commit and push changes` fails with a protected-branch rejection**, pick one:
 
-1. **Teach Renovate to bump Bun and Hugo, and delete the workflow.** `ARG BUN_VERSION` and `ARG HUGO_VERSION` in `ralphex-fe/Dockerfile` carry no `# renovate:` annotation, which is the only reason a manual workflow exists. Annotating them routes those bumps through the same PR + auto-merge path as the four agent tools and removes the direct push entirely. This is the real fix.
-2. **Convert the workflow to open a PR** instead of pushing, so the bump flows through CI like everything else.
-3. **Push with a GitHub App or PAT identity** that *can* be added to the bypass list. Works, but adds a secret to manage for a workflow that should not need one.
+1. Change the workflow to open a PR instead of pushing.
+2. Push using a GitHub App or PAT identity, and add that identity to the bypass list.
 
 ---
 
@@ -214,6 +191,10 @@ Working as intended. Someone added a job to `ci.yml` without adding it to `ci-co
 - **`CI complete` accepts `success` *or* `skipped`.** That is what lets the path-filtered builds skip without blocking.
 - **`ci.yml` has no `paths:` filter on `on: pull_request`.** A required check that never runs blocks a PR forever, so CI must trigger on every PR. The always-on jobs are lint-only and finish in seconds.
 - **The job uses `if: always()`, not `if: !cancelled()`.** GitHub counts a **skipped** required check as *passing*. With `!cancelled()`, a cancelled run would skip `ci-complete`, and the ruleset would read that skip as green.
+- **Repository admin is on the bypass list.** Rulesets do not exempt admins automatically, unlike classic protection's `enforce_admins=false`. Without it your own direct pushes to `master` are blocked.
+- **Renovate is *not* on the bypass list.** It must stay subject to `CI complete` — waiting for that check is the entire mechanism.
+- **"Require branches to be up to date" is off.** Ticking it makes checks strict: every PR must be rebased onto the newest `master` first, re-running CI on each rebase and reintroducing a variant of the race this setup exists to avoid.
+- **No required reviews.** Renovate cannot approve its own PR, so a review requirement would block every bump permanently.
 - **`minimumReleaseAge: '3 days'`, except claude-code.** These bumps merge unreviewed and publishing follows automatically, so non-claude tools soak for three days first. `@anthropic-ai/claude-code` is tracked at latest deliberately.
 
 ---
