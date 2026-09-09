@@ -21,18 +21,12 @@ Renovate relies on its default `platformAutomerge: true`, which uses GitHub's *n
 
 ## Step 1 — Confirm `Allow auto-merge` is on
 
-1. Go to the repository's main page.
-2. Click the **Settings** tab. (If it isn't visible, use the **More** dropdown.)
-3. In the left sidebar, click **General**.
-4. Scroll to the **Pull Requests** section.
-5. Confirm the checkbox **Allow auto-merge** is ticked.
-
-Or from the CLI:
-
 ```bash
 gh api repos/gatezh/devcontainers --jq '.allow_auto_merge'
 # expect: true
 ```
+
+If it returns `false`: Settings → General → Pull Requests → **Allow auto-merge**.
 
 ---
 
@@ -61,84 +55,92 @@ This applies every time the check is renamed, too — changing the job's `name:`
 
 Use a **ruleset**, not a classic branch protection rule. Rulesets are GitHub's current mechanism and are free on public repos.
 
-### 3.1 — Open the editor
+Create it from the API rather than the UI — it is reproducible, reviewable, and does not depend on click-paths that GitHub's own docs describe inaccurately.
 
-1. Repository → **Settings**.
-2. Left sidebar, under **Code, planning, and automation** → **Rules** → **Rulesets**.
-3. **New ruleset** → **New branch ruleset**.
+### 3.1 — Create it disabled
 
-### 3.2 — Name and enforcement
-
-4. **Ruleset Name**: `master`
-5. Enforcement dropdown: **Active**.
-
-### 3.3 — Bypass list
-
-6. In **Bypass list**, click **Add bypass**.
-7. Tick **Repository admin**. Click **Add Selected**.
-8. Leave the mode as **Always allow**.
-
-Add nothing else. Not **Renovate** — it must stay subject to the check. **GitHub Actions** is not in this list; see [Known gap](#known-gap-the-ralphex-fe-bump-workflow).
-
-### 3.4 — Target branches
-
-9. In **Target branches**, click **Add a target**.
-10. Choose **Include default branch**.
-
-### 3.5 — The rule
-
-11. Under **Branch protections**, tick **Require status checks to pass**.
-12. Type `CI complete` and click the **+** icon.
-13. Leave **Require branches to be up to date before merging** **unticked**.
-14. Do **not** tick **Require a pull request before merging**.
-15. Do **not** add required reviews.
-16. Click **Create**.
-
-### 3.6 — CLI alternative
-
-Creates the same ruleset. The repository-admin bypass is omitted because GitHub does not document the numeric role ids — add it through the UI afterwards.
+`enforcement: "disabled"` creates the ruleset without enforcing anything, so this is safe to run and inspect first.
 
 ```bash
-gh api --method POST repos/gatezh/devcontainers/rulesets --input - <<'JSON'
+cat > /tmp/ruleset.json <<'JSON'
 {
   "name": "master",
   "target": "branch",
-  "enforcement": "active",
+  "enforcement": "disabled",
+  "bypass_actors": [
+    { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }
+  ],
   "conditions": {
-    "ref_name": { "include": ["refs/heads/master"], "exclude": [] }
+    "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] }
   },
   "rules": [
     {
       "type": "required_status_checks",
       "parameters": {
         "strict_required_status_checks_policy": false,
+        "do_not_enforce_on_create": false,
         "required_status_checks": [{ "context": "CI complete" }]
       }
     }
   ]
 }
 JSON
+
+gh api --method POST repos/gatezh/devcontainers/rulesets --input /tmp/ruleset.json
+```
+
+Every field above was verified against the live API on 2026-09-09:
+
+| Field | Value | Why |
+|---|---|---|
+| `~DEFAULT_BRANCH` | accepted | Targets `master` and survives a default-branch rename |
+| `actor_type: RepositoryRole`, `actor_id: 5` | **Repository admin** | Rulesets do *not* exempt admins automatically. The response confirms it with `"current_user_can_bypass": "always"`. GitHub does not document the numeric role ids |
+| `strict_required_status_checks_policy: false` | off | `true` forces a rebase-and-recheck on every PR, reintroducing the race this setup exists to avoid |
+| `do_not_enforce_on_create: false` | off | Only exempts *branch/repo creation* from the check. Irrelevant when targeting an existing default branch |
+| `required_status_checks: [{"context": "CI complete"}]` | the gate | Must match the job's `name:` in `ci.yml`, **not** the job id `ci-complete` |
+
+Do not add **Renovate** as a bypass actor. It has to stay subject to the check — waiting for `CI complete` is the entire mechanism.
+
+### 3.2 — Confirm what GitHub stored
+
+```bash
+gh api repos/gatezh/devcontainers/rulesets \
+  --jq '.[] | {id, name, enforcement}'
+
+gh api repos/gatezh/devcontainers/rulesets/<ID> \
+  --jq '{enforcement, current_user_can_bypass,
+         bypass: [.bypass_actors[] | {actor_type, actor_id, bypass_mode}],
+         checks: [.rules[] | select(.type=="required_status_checks") | .parameters]}'
+```
+
+### 3.3 — Turn it on
+
+Only after step 2 reports no open PR missing `CI complete`.
+
+```bash
+gh api --method PUT repos/gatezh/devcontainers/rulesets/<ID> \
+  -f enforcement=active
+```
+
+To roll back at any point, set `enforcement=disabled` again — the ruleset stays configured but stops gating.
+
+### 3.4 — In the UI
+
+The same ruleset is at **Settings → Rules → Rulesets** (left sidebar, under *Code, planning, and automation*), or directly:
+
+```
+https://github.com/gatezh/devcontainers/rules/<ID>
 ```
 
 ---
 
-## Known gap: the ralphex-fe bump workflow
+## Resolved: the ralphex-fe bump workflow
 
-`update-and-build-ralphex-fe.yml` pushes to `master` as `github-actions[bot]`, which cannot be given a bypass. Whether the ruleset blocks that push is unverified.
+`update-and-build-ralphex-fe.yml` used to push a version bump straight to `master` as `github-actions[bot]` — the repo's only direct-push path, and unfixable by bypass because **GitHub Actions cannot be a bypass actor**. The picker offers repository roles and *installed* GitHub Apps; Actions is built into GitHub, so it never appears.
 
-Safe to leave open — the workflow is `workflow_dispatch` only, so it cannot fail silently.
+Deleted in [#134](https://github.com/gatezh/devcontainers/pull/134). `ARG BUN_VERSION` and `ARG HUGO_VERSION` in `ralphex-fe/Dockerfile` now carry `# renovate:` annotations, so those bumps arrive as PRs like every other update. Manual rebuilds remain available via `gh workflow run build-ralphex-fe.yml`.
 
-**Test it:**
-
-```bash
-gh workflow run update-and-build-ralphex-fe.yml
-gh run watch
-```
-
-**If `Commit and push changes` fails with a protected-branch rejection**, pick one:
-
-1. Change the workflow to open a PR instead of pushing.
-2. Push using a GitHub App or PAT identity, and add that identity to the bypass list.
+**If you add another workflow that pushes to `master`, it will be blocked** and there is no bypass for it. Have it open a PR instead.
 
 ---
 
@@ -217,6 +219,6 @@ Working as intended. Someone added a job to `ci.yml` without adding it to `ci-co
 - [#123](https://github.com/gatezh/devcontainers/pull/123) — the docs-only PR that would have deadlocked under a path-filtered CI
 - [#126](https://github.com/gatezh/devcontainers/pull/126) — origin of this page: the `CI complete` aggregate check, dropped path filters, and the auto-merge fix
 
-> **On UI labels:** GitHub's own documentation lags its settings UI. The click-paths above were corrected against the live UI on 2026-09-09 — the docs still said *"Code and automation"* where the sidebar reads *"Code, planning, and automation"*, and listed Target branches before the Bypass list. If a label here doesn't match what you see, trust the UI and fix this page.
+> **Why this page uses the API and not click-paths:** GitHub's documentation lags its settings UI — it described the sidebar section as *"Code and automation"* (it reads *"Code, planning, and automation"*) and listed Target branches before the Bypass list (the editor shows Bypass first). Instructions written from those docs were wrong three times. Every command on this page was run against this repository instead, so it is reproducible and checkable rather than transcribed.
 
-*Last verified: 2026-09-09 (steps 3.1–3.5 checked against the live UI)*
+*Last verified: 2026-09-09 — every `gh` command executed against `gatezh/devcontainers`; ruleset payload confirmed by reading back what the API stored.*
