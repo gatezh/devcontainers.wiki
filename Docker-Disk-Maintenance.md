@@ -76,15 +76,24 @@ Do this when the volume exceeds ~10 GB, roughly quarterly.
 - `Dev Containers: Clean Up Dev Containers…`
 - `Dev Containers: Clean Up Dev Volumes…`
 
-## Never run these
+## ⛔ Do NOT run these
 
-```bash
-docker system prune -a --volumes    # DESTROYS pgdata / claude-config / fish-data
-docker volume prune -a              # same - those volumes hold credentials and DBs
-```
+**Listed so you recognise them, not so you run them.** Both appear constantly in
+answers about reclaiming Docker space. Deliberately not written as a copyable
+block — every other command on this page is safe to paste, and these must not
+look like the next step.
+
+| Command | What it takes with it |
+| --- | --- |
+| `docker system prune` with `-a --volumes` | Every volume not attached to a **running** container: `*-pgdata`, `*-claude-config`, `*-fish-data`. Databases and credentials. |
+| `docker volume prune` with `-a` | The same volumes, without even reclaiming images. |
+
+"Not attached to a running container" sounds narrow and isn't. Stop a
+devcontainer, run either, and its database and stored credentials are gone.
 
 To release a *retired* project's volumes deliberately: `docker compose down -v`
-in that project's folder.
+in that project's folder. That is scoped to the one project you are finished
+with.
 
 ---
 
