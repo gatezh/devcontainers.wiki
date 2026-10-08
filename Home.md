@@ -12,6 +12,7 @@ Development container and standalone Docker images published to `ghcr.io/gatezh/
 |---|---|
 | [Choosing an Image](Choosing-an-Image) | Which of the six images do I want? |
 | [Image Tags and Rebuild Policy](Image-Tags-and-Rebuild-Policy) | What does `latest` mean, when does it move, and what should I pin? |
+| [Cloudflare CLI](Cloudflare-CLI) | Which images run `cf`, when to move a project off Wrangler, credentials in a container |
 | [Troubleshooting](Troubleshooting) | Symptoms that span more than one image |
 | [Docker Disk Maintenance](Docker-Disk-Maintenance) | Docker is eating the disk — what do I run? |
 

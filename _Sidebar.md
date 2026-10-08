@@ -4,6 +4,7 @@
 
 - [Choosing an Image](Choosing-an-Image)
 - [Image Tags and Rebuild Policy](Image-Tags-and-Rebuild-Policy)
+- [Cloudflare CLI](Cloudflare-CLI)
 - [Troubleshooting](Troubleshooting)
 - [Docker Disk Maintenance](Docker-Disk-Maintenance)
 

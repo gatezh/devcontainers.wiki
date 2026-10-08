@@ -68,7 +68,7 @@ There is no `v1`-style moving major tag. If you want one, open an issue.
 
 ## Which tools Renovate tracks
 
-Eleven pinned `ARG`s across four images. Renovate's only manager is a regex over `# renovate:` comments in the Dockerfiles, so a version without that comment is never bumped.
+Twelve pinned `ARG`s across four images. Renovate's only manager is a regex over `# renovate:` comments in the Dockerfiles, so a version without that comment is never bumped.
 
 | Tool | Source | Images | Update delay |
 |---|---|---|---|
@@ -78,6 +78,7 @@ Eleven pinned `ARG`s across four images. Renovate's only manager is a regex over
 | `agent-browser` | npm | `claude-code` | 3 days |
 | `cli/cli` (gh) | GitHub releases | `claude-code`, `claude-bun` | 3 days |
 | `github/gh-stack` | GitHub releases | `claude-code` | 3 days |
+| `cf` (Cloudflare CLI) | npm | `claude-code` | 3 days |
 | `docker/cli` | GitHub tags | `ralphex-fe` | 3 days |
 | `go` | Go releases | `ralphex-fe` | 3 days |
 | `node` (24.x only) | Node.js releases | `hugo-bun-node` | 3 days |
@@ -86,7 +87,7 @@ Eleven pinned `ARG`s across four images. Renovate's only manager is a regex over
 
 The three-day delay (`minimumReleaseAge`) is deliberate. These bumps merge without human review and the merge publishes to `ghcr.io`, so a release is left to soak before adoption. Claude Code is exempt on purpose — it is tracked at latest.
 
-Bumps arrive in two grouped PRs, each carrying whichever tools are currently eligible: **`devcontainer tools`** for the first nine rows, and **`ralphex-fe toolchain`** for Bun and Hugo, the two versions in `ralphex-fe`'s tag. `node` is held to 24.x, so a new Node major stays a deliberate change.
+Bumps arrive in two grouped PRs, each carrying whichever tools are currently eligible: **`devcontainer tools`** for the first ten rows, and **`ralphex-fe toolchain`** for Bun and Hugo, the two versions in `ralphex-fe`'s tag. `node` is held to 24.x, so a new Node major stays a deliberate change.
 
 Not every baked-in version is tracked: Bun in `bun`, `claude-bun`, `hugo-bun` and `hugo-bun-node`, and Hugo in the two `hugo-bun` images, carry no `# renovate:` comment and move only by hand.
 
@@ -104,7 +105,7 @@ docker buildx imagetools inspect ghcr.io/gatezh/devcontainers/claude-code:latest
 
 # What tool versions are inside?
 docker run --rm --entrypoint sh ghcr.io/gatezh/devcontainers/claude-code:latest \
-  -c 'claude --version && rtk --version && ralphex --version && agent-browser --version && gh --version && mise --version'
+  -c 'claude --version && rtk --version && ralphex --version && agent-browser --version && gh --version && cf --version && mise --version'
 ```
 
 Every build also runs a verification step in CI that asserts each tool is present and executable before publishing.
@@ -126,6 +127,7 @@ All images are built for `linux/amd64` and `linux/arm64` on native runners — n
 - [#134](https://github.com/gatezh/devcontainers/pull/134) — Bun and Hugo bumps for `ralphex-fe`, as their own group
 - [#146](https://github.com/gatezh/devcontainers/pull/146) — widened tracking to gh, the docker CLI, Go and Node
 - [#167](https://github.com/gatezh/devcontainers/pull/167) — gh-stack
+- [#204](https://github.com/gatezh/devcontainers/pull/204) — `cf`, tracked through its npm prereleases while it's in beta
 - [#205](https://github.com/gatezh/devcontainers/pull/205) — `claude-code` rebuilds when its managed skill or agent-browser config changes
 - Tag schemes are defined in `.github/workflows/build-*.yml`; the update policy is in `.github/renovate.json5`
 

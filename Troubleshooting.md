@@ -83,6 +83,16 @@ which rtk && rtk --version   # expect: rtk <semver>, from rtk-ai/rtk
 
 ---
 
+## `cf dev` or a `--local` command says workerd "could not be found"
+
+**Symptom:** in `claude-code`, `cf dev` or a command like `cf d1 raw <id> --local` fails with ``The package "@cloudflare/workerd-linux-<arch>" could not be found``. The error then suggests you used npm's `--no-optional` flag.
+
+**Cause:** ignore that suggestion. The image deletes `cf`'s bundled `workerd` runtime (133 MB) on purpose, and local work runs through the project's own copy of `cf`. The project doesn't have one yet.
+
+**Fix:** add `cf` to the project as a dev dependency (`cf migrate` and `cf init` do this). The global `cf` then runs the project's copy, which brings its own `workerd`. Commands that call the Cloudflare API aren't affected. See [Cloudflare CLI](Cloudflare-CLI).
+
+---
+
 ## Claude Code authentication
 
 `CLAUDE_CODE_OAUTH_TOKEN` is currently documented as required, which is over-specified, and there is no documented path for plugins that need a *personal* token (the GitHub MCP server, for example). See [#118](https://github.com/gatezh/devcontainers/issues/118) — read it before wiring up auth, so you don't fight a known gap.
@@ -101,7 +111,7 @@ Start with [Docker Disk Maintenance](Docker-Disk-Maintenance) for what to run. [
 
 ## The image seems stale
 
-It probably isn't being rebuilt, and that's by design — there is no nightly rebuild. Images rebuild only when a tracked tool releases or a build input changes. Three of the four tracked tools also carry a deliberate three-day delay. See [Image Tags and Rebuild Policy](Image-Tags-and-Rebuild-Policy).
+It probably isn't being rebuilt, and that's by design — there is no nightly rebuild. Images rebuild only when a tracked tool releases or a build input changes. Every tracked tool except Claude Code also carries a deliberate three-day delay. See [Image Tags and Rebuild Policy](Image-Tags-and-Rebuild-Policy).
 
 ---
 
@@ -119,5 +129,6 @@ Open an issue at [gatezh/devcontainers/issues](https://github.com/gatezh/devcont
 - [#118](https://github.com/gatezh/devcontainers/issues/118) — auth token over-specification
 - [#128](https://github.com/gatezh/devcontainers/issues/128), [#129](https://github.com/gatezh/devcontainers/issues/129), [#130](https://github.com/gatezh/devcontainers/issues/130) — rtk hook gaps
 - [#123](https://github.com/gatezh/devcontainers/pull/123) — Docker disk usage
+- [#204](https://github.com/gatezh/devcontainers/pull/204) — `cf`'s `workerd` trim in `claude-code`
 
-*Last verified: 2026-09-09*
+*Last verified: 2026-09-09; the `cf` workerd entry and rebuild-delay note 2026-10-08*
