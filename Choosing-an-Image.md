@@ -26,7 +26,7 @@ The images fall into two groups that behave differently, and the difference matt
 
 `bun`, `claude-bun`, `hugo-bun`, `hugo-bun-node`
 
-The image *is* the toolchain. Bun 1.3.9 and Hugo 0.156.0 are baked in, and the tag says so (`hugo0.156.0-bun1.3.9-alpine`). To move to a newer Hugo you move to a newer tag. Good when you want the environment pinned and boring.
+The image *is* the toolchain. `hugo-bun` bakes in Bun 1.3.8 and Hugo 0.155.1, and the tag says so (`hugo0.155.1-bun1.3.8-alpine`). To move to a newer Hugo you move to a newer tag. Good when you want the environment pinned and boring.
 
 ### Bring-your-own-toolchain images
 
@@ -34,7 +34,7 @@ The image *is* the toolchain. Bun 1.3.9 and Hugo 0.156.0 are baked in, and the t
 
 The image ships [mise](https://mise.jdx.dev/) — the tool *manager* — but not the tools. Your project's `.mise.toml` decides its Node, Bun, Go and Python versions, and `mise install` runs at container creation. Two projects can share one image on different toolchains.
 
-What *is* pinned in the image is the agent tooling: Claude Code, agent-browser, rtk, ralphex. Those are treated as infrastructure so projects don't each track them. See [Image Tags and Rebuild Policy](Image-Tags-and-Rebuild-Policy).
+What *is* pinned in the image is the agent tooling and CLIs: Claude Code, agent-browser, rtk, ralphex, gh, gh-stack. Those are treated as infrastructure so projects don't each track them. See [Image Tags and Rebuild Policy](Image-Tags-and-Rebuild-Policy).
 
 ### And one that is neither
 
@@ -60,7 +60,7 @@ Every image is built for `linux/amd64` and `linux/arm64`, so Apple Silicon runs 
 | `claude-code-sandbox` | via mise | via mise | ✅ | via mise | ✅ | ✅ | `node:24-trixie-slim` |
 | `ralphex-fe` | ✅ | ✅ | ✅ | ✅ | ✅ | | `node:24-trixie-slim` |
 
-`claude-code` and `ralphex-fe` also carry system Chromium for Playwright — see [Troubleshooting](Troubleshooting) if a browser fails to launch.
+`claude-code` (both variants) and `ralphex-fe` also carry system Chromium. In `claude-code`, agents drive it with agent-browser by default and fall back to Playwright, steered by a [built-in browser skill](https://github.com/gatezh/devcontainers/blob/master/claude-code/README.md#built-in-browser-skill); `ralphex-fe` has Playwright only. See [Troubleshooting](Troubleshooting) if a browser fails to launch.
 
 ---
 
@@ -68,7 +68,7 @@ Every image is built for `linux/amd64` and `linux/arm64`, so Apple Silicon runs 
 
 Both run Claude Code, and this is the most common question.
 
-- **`claude-code`** is the current one. Two variants from a single Dockerfile, mise-managed project toolchains, agent tooling on a Renovate-driven rebuild, Playwright wired up, and by far the most detailed README.
+- **`claude-code`** is the current one. Two variants from a single Dockerfile, mise-managed project toolchains, agent tooling on a Renovate-driven rebuild, browser automation wired up (agent-browser by default, Playwright as fallback), and by far the most detailed README.
 - **`claude-bun`** is older and narrower: a Bun-first take on [Anthropic's reference devcontainer](https://github.com/anthropics/claude-code/tree/main/.devcontainer), with the firewall from that design.
 
 Pick `claude-code` unless you specifically want the Bun-based Anthropic-reference shape.
@@ -79,6 +79,8 @@ Pick `claude-code` unless you specifically want the Bun-based Anthropic-referenc
 
 - [#116](https://github.com/gatezh/devcontainers/pull/116) — Renovate-driven rebuilds for `claude-code` and `ralphex-fe`
 - [#120](https://github.com/gatezh/devcontainers/pull/120) — describing the agent tools as pinned rather than always-latest
+- [#146](https://github.com/gatezh/devcontainers/pull/146), [#167](https://github.com/gatezh/devcontainers/pull/167) — gh and gh-stack pinned in `claude-code`
+- [#175](https://github.com/gatezh/devcontainers/pull/175) — agent-browser as the default browser tool in both `claude-code` variants, via a built-in skill
 - Per-image READMEs in the repo are the authority for anything specific to one image
 
-*Last verified: 2026-09-09*
+*Last verified: 2026-10-08*
