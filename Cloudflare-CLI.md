@@ -10,7 +10,7 @@
 
 | Image | `cf` |
 |---|---|
-| `claude-code`, `claude-code-sandbox` | Preinstalled, pinned and bumped by Renovate, telemetry off, zsh completion set up |
+| `claude-code`, `claude-code-sandbox` | Preinstalled, pinned and bumped by Renovate, telemetry and deploy dependency metadata off, zsh completion set up |
 | `hugo-bun-node` | Not preinstalled. Node 24 is there, so `npm install -g cf` works. See the [README](https://github.com/gatezh/devcontainers/blob/master/hugo-bun-node/README.md#cloudflare-workers) |
 | `ralphex-fe` | Not preinstalled. Node 24 is there |
 | `bun`, `hugo-bun`, `claude-bun` | Can't run it: no Node |
@@ -66,8 +66,8 @@ Things that catch people out:
 - **A project `.env` beats your login.** If the project's `.env` sets `CLOUDFLARE_API_TOKEN`, `cf` uses that token instead of your login, without saying so. It reads only `.env`, not `.env.local` or `.env.<mode>`.
 - **Sign-in inside a container needs `--no-browser`.** `cf auth login --no-browser` prints a link and a code to approve in your host browser.
 - **The login lives in `~/.config/cloudflare`.** Without a volume there, a rebuild signs you out. The `claude-code` templates mount one.
-- **Use a scoped token for agents and CI.** Create an [API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) limited to what the job needs, and set it with `CLOUDFLARE_ACCOUNT_ID`. This matters most in `claude-code-sandbox`, which shares the default variant's login and where Claude Code may run with permission prompts skipped.
-- **Firewalled containers need two domains:** `dash.cloudflare.com` for sign-in (OAuth device flow) and `api.cloudflare.com` for everything else. Nothing else is required while telemetry is off.
+- **Use a scoped token for agents and CI.** Create an [API token](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) limited to what the job needs, and set it with `CLOUDFLARE_ACCOUNT_ID`. This matters most in `claude-code-sandbox`, where Claude Code may run with permission prompts skipped. The sandbox deliberately doesn't share the default variant's login (see the `claude-code` README's [Why the variants don't share volumes](https://github.com/gatezh/devcontainers/blob/master/claude-code/README.md#why-the-variants-dont-share-volumes)), so a scoped token is how it signs in.
+- **Firewalled containers need two domains:** `dash.cloudflare.com` for sign-in (OAuth device flow) and `api.cloudflare.com` for everything else. In `claude-code-sandbox`, list them in `.devcontainer/claude-sandbox/allowed-domains.txt`. Nothing else is required while telemetry is off.
 
 ---
 
@@ -84,7 +84,8 @@ To find a command, run `cf cli search "<task>"`. It runs locally and needs no cr
 ## Sources
 
 - [#204](https://github.com/gatezh/devcontainers/pull/204): `cf` in `claude-code`, the managed `claudeMd` rule and `ask` rule, the `~/.config/cloudflare` volume, firewall domains, zsh completion. The sign-in hosts and firewall behavior were tested in that PR.
+- [#237](https://github.com/gatezh/devcontainers/pull/237): `CLOUDFLARE_DEPENDENCIES_INSTRUMENTATION=false` (cf 1.0.0-beta.15). [#238](https://github.com/gatezh/devcontainers/pull/238): sandbox domains in `allowed-domains.txt`. [#239](https://github.com/gatezh/devcontainers/pull/239): the sandbox keeps its own volumes.
 - [Introducing cf](https://blog.cloudflare.com/cloudflare-cf-cli-launch/): open beta from 2026-09-28, and Wrangler's 18 months of maintenance after the beta
 - Cloudflare docs: [Get started](https://developers.cloudflare.com/cf/get-started/) (requirements, credential order, `.env`), [cf for Wrangler users](https://developers.cloudflare.com/cf/wrangler/), [Use cf with coding agents](https://developers.cloudflare.com/cf/agents/), [Use cf in CI](https://developers.cloudflare.com/cf/ci/)
 
-*Last verified: 2026-10-08, against `cf` 1.0.0-beta.13*
+*Last verified: 2026-10-22, against `cf` 1.0.0-beta.18*

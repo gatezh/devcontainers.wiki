@@ -34,7 +34,7 @@ The image *is* the toolchain. `hugo-bun` bakes in Bun 1.3.8 and Hugo 0.155.1, an
 
 The image ships [mise](https://mise.jdx.dev/) — the tool *manager* — but not the tools. Your project's `.mise.toml` decides its Node, Bun, Go and Python versions, and `mise install` runs at container creation. Two projects can share one image on different toolchains.
 
-What *is* pinned in the image is the agent tooling and CLIs: Claude Code, agent-browser, rtk, ralphex, gh, gh-stack, and Cloudflare's `cf` ([Cloudflare CLI](Cloudflare-CLI)). Those are treated as infrastructure so projects don't each track them. See [Image Tags and Rebuild Policy](Image-Tags-and-Rebuild-Policy).
+What *is* pinned in the image is the agent tooling and CLIs: Claude Code, agent-browser, ralphex, gh, gh-stack, actionlint, shellcheck, and Cloudflare's `cf` ([Cloudflare CLI](Cloudflare-CLI)). Those are treated as infrastructure so projects don't each track them. See [Image Tags and Rebuild Policy](Image-Tags-and-Rebuild-Policy).
 
 ### And one that is neither
 
@@ -84,4 +84,4 @@ Pick `claude-code` unless you specifically want the Bun-based Anthropic-referenc
 - [#204](https://github.com/gatezh/devcontainers/pull/204) — Cloudflare's `cf` CLI pinned in `claude-code`
 - Per-image READMEs in the repo are the authority for anything specific to one image
 
-*Last verified: 2026-10-08*
+*Last verified: 2026-10-22*
